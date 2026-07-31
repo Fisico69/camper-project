@@ -70,6 +70,7 @@ export default function Home() {
                 <Result label="Marca" value={analysis.brand} />
                 <Result label="Modello" value={analysis.model} />
                 <Result label="Anno" value={analysis.year} />
+
                 <Result
                   label="Prezzo"
                   value={
@@ -78,6 +79,7 @@ export default function Home() {
                       : undefined
                   }
                 />
+
                 <Result
                   label="Chilometri"
                   value={
@@ -86,7 +88,9 @@ export default function Home() {
                       : undefined
                   }
                 />
+
                 <Result label="Classe Euro" value={analysis.euroClass} />
+
                 <Result
                   label="Potenza"
                   value={
@@ -95,6 +99,7 @@ export default function Home() {
                       : undefined
                   }
                 />
+
                 <Result
                   label="Lunghezza"
                   value={
@@ -103,11 +108,16 @@ export default function Home() {
                       : undefined
                   }
                 />
+
                 <Result
                   label="Posti viaggio"
                   value={analysis.travelSeats}
                 />
-                <Result label="Posti letto" value={analysis.beds} />
+
+                <Result
+                  label="Posti letto"
+                  value={analysis.beds}
+                />
               </div>
 
               <div className="mt-6">
@@ -129,6 +139,7 @@ export default function Home() {
                   <h2 className="text-2xl font-bold text-slate-900">
                     Valutazione
                   </h2>
+
                   <p className="mt-1 text-slate-600">
                     Analisi indicativa basata sui dati disponibili.
                   </p>
@@ -138,8 +149,13 @@ export default function Home() {
                   <div className="text-sm font-medium text-blue-700">
                     Punteggio
                   </div>
+
                   <div className="text-3xl font-bold text-blue-900">
                     {evaluation.score}/100
+                  </div>
+
+                  <div className="mt-1 text-sm font-semibold text-blue-700">
+                    {evaluation.rating}
                   </div>
                 </div>
               </div>
@@ -163,6 +179,23 @@ export default function Home() {
                   }
                 />
               </div>
+
+              {evaluation.missingInformation.length > 0 && (
+                <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-5">
+                  <h3 className="font-semibold text-red-900">
+                    Informazioni mancanti
+                  </h3>
+
+                  <ul className="mt-3 space-y-2 text-sm text-red-800">
+                    {evaluation.missingInformation.map((item) => (
+                      <li key={item} className="flex gap-2">
+                        <span>•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="mt-6 grid gap-6 lg:grid-cols-3">
                 <ListCard
@@ -204,6 +237,7 @@ function Result({
   return (
     <div className="rounded-lg bg-slate-50 p-4">
       <div className="text-sm text-slate-500">{label}</div>
+
       <div className="mt-1 font-semibold text-slate-900">
         {value ?? "Non rilevato"}
       </div>
@@ -242,7 +276,9 @@ function ListCard({
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-sm text-slate-600">{emptyText}</p>
+        <p className="mt-3 text-sm text-slate-600">
+          {emptyText}
+        </p>
       )}
     </div>
   );
