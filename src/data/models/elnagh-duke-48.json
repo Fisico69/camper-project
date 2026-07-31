@@ -1,0 +1,28 @@
+{
+  "brand": "Elnagh",
+  "model": "Duke 48",
+  "years": [2009, 2010, 2011],
+  "layout": "mansardato",
+  "engine": "Fiat Ducato 2.3 Multijet",
+  "averagePrice": {
+    "2009": 29500,
+    "2010": 31500,
+    "2011": 33500
+  },
+  "knownProblems": [
+    "Controllare infiltrazioni nella mansarda",
+    "Verificare sigillature di tetto e oblò",
+    "Controllare pavimento e pareti del garage"
+  ],
+  "strengths": [
+    "Buona abitabilità",
+    "Garage ampio",
+    "Ricambi meccanici facilmente reperibili"
+  ],
+  "priorityChecks": [
+    "Test infiltrazioni recente",
+    "Distribuzione documentata",
+    "Età degli pneumatici",
+    "Stato batterie motore e servizi"
+  ]
+}
