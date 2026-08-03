@@ -1,5 +1,5 @@
-import model from "@/data/models/elnagh-duke-48.json";
 import type { CamperAnalysis } from "@/features/parser/parser";
+import { findModelRecord } from "@/features/knowledge/modelRepository";
 
 export type CamperEvaluation = {
   score: number;
@@ -12,48 +12,52 @@ export type CamperEvaluation = {
   missingInformation: string[];
 };
 
+const GENERIC_CHECKS = [
+  "Test infiltrazioni recente",
+  "Storico tagliandi e fatture",
+  "Distribuzione documentata",
+  "Numero di precedenti proprietari",
+  "Età degli pneumatici",
+  "Stato batterie motore e servizi",
+  "Foto di tetto, garage e vano motore",
+];
+
 export function evaluateCamper(
   analysis: CamperAnalysis,
 ): CamperEvaluation {
+  const modelRecord = findModelRecord(
+    analysis.brand,
+    analysis.model,
+  );
+
   let score = 30;
 
   const strengths: string[] = [];
   const warnings: string[] = [];
   const missingInformation: string[] = [];
-  const checks = [...model.priorityChecks];
+
+  const checks = modelRecord
+    ? modelRecord.priorityChecks
+    : GENERIC_CHECKS;
 
   const year = analysis.year?.toString();
 
   const marketPrice =
-    year && year in model.averagePrice
-      ? model.averagePrice[
-          year as keyof typeof model.averagePrice
-        ]
+    modelRecord && year
+      ? modelRecord.averagePrice[year]
       : undefined;
 
-  if (analysis.brand) {
-    score += 4;
-  } else {
-    missingInformation.push("Marca");
-  }
+  if (analysis.brand) score += 4;
+  else missingInformation.push("Marca");
 
-  if (analysis.model) {
-    score += 4;
-  } else {
-    missingInformation.push("Modello");
-  }
+  if (analysis.model) score += 4;
+  else missingInformation.push("Modello");
 
-  if (analysis.year) {
-    score += 5;
-  } else {
-    missingInformation.push("Anno di immatricolazione");
-  }
+  if (analysis.year) score += 5;
+  else missingInformation.push("Anno di immatricolazione");
 
-  if (analysis.price) {
-    score += 5;
-  } else {
-    missingInformation.push("Prezzo");
-  }
+  if (analysis.price) score += 5;
+  else missingInformation.push("Prezzo");
 
   if (analysis.kilometers) {
     score += 5;
@@ -89,29 +93,17 @@ export function evaluateCamper(
     missingInformation.push("Classe ambientale");
   }
 
-  if (analysis.powerCv) {
-    score += 3;
-  } else {
-    missingInformation.push("Potenza del motore");
-  }
+  if (analysis.powerCv) score += 3;
+  else missingInformation.push("Potenza del motore");
 
-  if (analysis.lengthMeters) {
-    score += 3;
-  } else {
-    missingInformation.push("Lunghezza");
-  }
+  if (analysis.lengthMeters) score += 3;
+  else missingInformation.push("Lunghezza");
 
-  if (analysis.travelSeats) {
-    score += 4;
-  } else {
-    missingInformation.push("Posti omologati");
-  }
+  if (analysis.travelSeats) score += 4;
+  else missingInformation.push("Posti omologati");
 
-  if (analysis.beds) {
-    score += 3;
-  } else {
-    missingInformation.push("Posti letto");
-  }
+  if (analysis.beds) score += 3;
+  else missingInformation.push("Posti letto");
 
   if (analysis.accessories.length >= 7) {
     score += 10;
@@ -129,6 +121,7 @@ export function evaluateCamper(
 
   if (marketPrice && analysis.price) {
     priceDifference = analysis.price - marketPrice;
+
     const percentageDifference =
       priceDifference / marketPrice;
 
@@ -141,22 +134,28 @@ export function evaluateCamper(
       score += 7;
       strengths.push("Prezzo in linea con la media");
     } else if (percentageDifference <= 0.1) {
+      score -= 2;
       warnings.push(
         "Prezzo leggermente superiore alla media",
       );
-      score -= 2;
     } else {
+      score -= 10;
       warnings.push(
         "Prezzo superiore di oltre il 10% alla media",
       );
-      score -= 10;
     }
+  } else if (!modelRecord) {
+    warnings.push(
+      "Modello non ancora presente nel database",
+    );
   } else {
     warnings.push("Prezzo non confrontabile");
   }
 
-  warnings.push(...model.knownProblems);
-  strengths.unshift(...model.strengths);
+  if (modelRecord) {
+    strengths.unshift(...modelRecord.strengths);
+    warnings.push(...modelRecord.knownProblems);
+  }
 
   score -= missingInformation.length * 2;
   score = Math.max(0, Math.min(100, score));
@@ -168,7 +167,7 @@ export function evaluateCamper(
     priceDifference,
     strengths: [...new Set(strengths)],
     warnings: [...new Set(warnings)],
-    checks,
+    checks: [...new Set(checks)],
     missingInformation,
   };
 }

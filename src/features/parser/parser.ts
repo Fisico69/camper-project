@@ -1,3 +1,5 @@
+import { parseSubito } from "./sites/subito";
+
 export type CamperAnalysis = {
   brand?: string;
   model?: string;
@@ -39,128 +41,188 @@ const ACCESSORIES: Record<string, string[]> = {
     "fotovoltaico",
   ],
   Inverter: ["inverter"],
-  Retrocamera: ["retrocamera", "telecamera posteriore"],
-  Tendalino: ["tendalino", "veranda"],
-  Portabici: ["portabici", "porta bici"],
-  TV: ["televisore", " tv ", "tv satellitare"],
-  "Antenna satellitare": ["antenna satellitare", "parabola"],
-  "Climatizzatore cellula": [
-    "climatizzatore cellula",
-    "aria condizionata cellula",
+  Retrocamera: [
+    "retrocamera",
+    "telecamera posteriore",
+  ],
+  Tendalino: [
+    "tendalino",
+    "veranda",
+  ],
+  Portabici: [
+    "portabici",
+    "porta bici",
+  ],
+  TV: [
+    "televisore",
+    " tv ",
+    "tv satellitare",
+  ],
+  "Antenna satellitare": [
+    "antenna satellitare",
+    "parabola",
   ],
   "Climatizzatore cabina": [
-    "climatizzatore cabina",
     "aria condizionata cabina",
+    "climatizzatore cabina",
+  ],
+  "Climatizzatore cellula": [
+    "aria condizionata cellula",
+    "climatizzatore cellula",
   ],
   Truma: ["truma"],
   Boiler: ["boiler"],
 };
 
-function parseInteger(value?: string): number | undefined {
+function parseInteger(value?: string) {
   if (!value) return undefined;
 
-  const normalized = value.replace(/[.\s]/g, "");
-  const result = Number(normalized);
+  const n = Number(
+    value.replace(/[.\s]/g, "")
+  );
 
-  return Number.isFinite(result) ? result : undefined;
+  return Number.isFinite(n)
+    ? n
+    : undefined;
 }
 
-function parseDecimal(value?: string): number | undefined {
+function parseDecimal(value?: string) {
   if (!value) return undefined;
 
-  const result = Number(value.replace(",", "."));
-  return Number.isFinite(result) ? result : undefined;
+  const n = Number(
+    value.replace(",", ".")
+  );
+
+  return Number.isFinite(n)
+    ? n
+    : undefined;
 }
 
-export function parseCamperListing(text: string): CamperAnalysis {
-  const cleanText = text.replace(/\s+/g, " ").trim();
-  const lowerText = ` ${cleanText.toLowerCase()} `;
+export function parseCamperListing(
+  text: string,
+): CamperAnalysis {
 
-  const brand = BRANDS.find((item) =>
-    lowerText.includes(item.toLowerCase()),
-  );
+  const cleanText = text
+    .replace(/\s+/g, " ")
+    .trim();
 
-  const yearMatch = cleanText.match(/\b(19\d{2}|20\d{2})\b/);
+  const lowerText =
+    cleanText.toLowerCase();
 
-  const priceMatch =
-  cleanText.match(
-    /prezzo\s*[:\-]?\s*(\d{1,3}(?:[.\s]\d{3})+|\d{4,6})\s*(?:€|euro)?/i
-  ) ??
-  cleanText.match(
-    /(\d{1,3}(?:[.\s]\d{3})+|\d{4,6})\s*(?:€|euro)/i
-  );
-  
-  const kmMatch =
-    cleanText.match(
-      /(\d{1,3}(?:[.\s]\d{3})+|\d{4,7})\s*(?:km|chilometri)\b/i,
-    ) ??
-    cleanText.match(
-      /(?:km|chilometri)\s*[:\-]?\s*(\d{1,3}(?:[.\s]\d{3})+|\d{4,7})/i,
-    );
-
-  const euroMatch = cleanText.match(/\beuro\s*([3-6](?:\+)?)\b/i);
-
-  const powerMatch = cleanText.match(
-    /\b(\d{2,3})\s*(?:cv|cavalli|hp)\b/i,
-  );
-
-  const lengthMatch =
-    cleanText.match(
-      /(?:lunghezza|lungo)\s*[:\-]?\s*(\d{1,2}[.,]\d{1,2})\s*(?:m|mt|metri)\b/i,
-    ) ??
-    cleanText.match(
-      /\b(\d{1,2}[.,]\d{1,2})\s*(?:m|mt|metri)\b/i,
-    );
-
-  const travelSeatsMatch = cleanText.match(
-    /\b(\d{1,2})\s*posti\s*(?:viaggio|omologati)\b/i,
-  );
-
-  const bedsMatch = cleanText.match(
-    /\b(\d{1,2})\s*posti\s*(?:letto|dormire)\b/i,
+  const brand = BRANDS.find((b) =>
+    lowerText.includes(
+      b.toLowerCase()
+    )
   );
 
   let model: string | undefined;
 
   if (brand) {
-    const modelRegex = new RegExp(
-      `${brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+([A-Za-z0-9-]+(?:\\s+[A-Za-z0-9-]+){0,2})`,
-      "i",
+    const regex = new RegExp(
+      `${brand}\\s+([A-Za-z0-9-]+(?:\\s+[A-Za-z0-9-]+){0,2})`,
+      "i"
     );
 
-    const modelMatch = cleanText.match(modelRegex);
+    const match =
+      cleanText.match(regex);
 
-    if (modelMatch) {
-      model = modelMatch[1]
+    if (match) {
+      model = match[1]
         .replace(
-          /\b(del|anno|immatricolato|fiat|ford|ducato|transit)\b.*$/i,
-          "",
+          /\b(fiat|ford|ducato|transit|anno)\b.*$/i,
+          ""
         )
         .trim();
     }
   }
 
-  const accessories = Object.entries(ACCESSORIES)
+  const year =
+    cleanText.match(
+      /\b(19\d{2}|20\d{2})\b/
+    );
+
+  const price =
+    cleanText.match(
+      /(\d{1,3}(?:[.\s]\d{3})+|\d{4,6})\s*(?:€|euro)/i
+    );
+
+  const km =
+    cleanText.match(
+      /(\d{1,3}(?:[.\s]\d{3})+|\d{4,7})\s*(?:km|chilometri)/i
+    );
+
+  const euro =
+    cleanText.match(
+      /\beuro\s*([3-6](?:\+)?)\b/i
+    );
+
+  const cv =
+    cleanText.match(
+      /(\d{2,3})\s*(?:cv|hp)/i
+    );
+
+  const length =
+    cleanText.match(
+      /(\d{1,2}[.,]\d{1,2})\s*(?:m|mt|metri)/i
+    );
+
+  const travel =
+    cleanText.match(
+      /(\d)\s*posti\s*(?:viaggio|omologati)/i
+    );
+
+  const beds =
+    cleanText.match(
+      /(\d)\s*posti\s*(?:letto|dormire)/i
+    );
+
+  const accessories = Object.entries(
+    ACCESSORIES
+  )
     .filter(([, aliases]) =>
-      aliases.some((alias) =>
-        lowerText.includes(alias.toLowerCase()),
-      ),
+      aliases.some((a) =>
+        lowerText.includes(
+          a.toLowerCase()
+        )
+      )
     )
     .map(([name]) => name);
 
-  return {
+  const analysis: CamperAnalysis = {
     brand,
     model,
-    year: yearMatch ? Number(yearMatch[1]) : undefined,
-    price: parseInteger(priceMatch?.[1]),
-    kilometers: parseInteger(kmMatch?.[1]),
-    euroClass: euroMatch ? `Euro ${euroMatch[1]}` : undefined,
-    powerCv: powerMatch ? Number(powerMatch[1]) : undefined,
-    lengthMeters: parseDecimal(lengthMatch?.[1]),
-    travelSeats: travelSeatsMatch
-      ? Number(travelSeatsMatch[1])
+    year: year
+      ? Number(year[1])
       : undefined,
-    beds: bedsMatch ? Number(bedsMatch[1]) : undefined,
+    price: parseInteger(price?.[1]),
+    kilometers: parseInteger(
+      km?.[1]
+    ),
+    euroClass: euro
+      ? `Euro ${euro[1]}`
+      : undefined,
+    powerCv: cv
+      ? Number(cv[1])
+      : undefined,
+    lengthMeters:
+      parseDecimal(length?.[1]),
+    travelSeats: travel
+      ? Number(travel[1])
+      : undefined,
+    beds: beds
+      ? Number(beds[1])
+      : undefined,
     accessories,
   };
+
+  if (
+    lowerText.includes("subito.it")
+  ) {
+    Object.assign(
+      analysis,
+      parseSubito(text)
+    );
+  }
+
+  return analysis;
 }
