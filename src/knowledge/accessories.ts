@@ -1,0 +1,17 @@
+export const importantAccessories = [
+  "Pannello solare",
+  "Inverter",
+  "Retrocamera",
+  "Portabici",
+  "Portamoto",
+  "Tendalino",
+  "Climatizzatore cabina",
+  "Climatizzatore cellula",
+  "Webasto",
+  "Truma",
+  "Boiler",
+  "TV",
+  "Antenna satellitare",
+  "Sospensioni ad aria",
+  "Generatore",
+];

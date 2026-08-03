@@ -1,0 +1,251 @@
+import type { CamperAnalysis } from "@/features/parser/parser";
+import type { AiEvaluation } from "@/types/aiEvaluation";
+import { buildKnowledge } from "@/knowledge";
+
+export function buildAiPrompt(text: string): string {
+  return `
+Analizza il seguente annuncio di camper usato.
+
+Restituisci ESCLUSIVAMENTE un JSON valido, senza markdown, commenti o spiegazioni.
+
+Usa esattamente questa struttura:
+
+{
+  "brand": null,
+  "model": null,
+  "year": null,
+  "price": null,
+  "kilometers": null,
+  "euroClass": null,
+  "powerCv": null,
+  "lengthMeters": null,
+  "travelSeats": null,
+  "beds": null,
+  "accessories": []
+}
+
+Regole:
+- Non inventare informazioni.
+- Usa null quando un dato non è presente.
+- price e kilometers devono essere numeri interi.
+- lengthMeters deve essere espresso in metri, per esempio 7.1.
+- accessories deve contenere solo accessori realmente dichiarati.
+- Distingui i posti viaggio dai posti letto.
+- Non confondere l'anno delle gomme, della revisione o della manutenzione con l'anno di immatricolazione.
+- Ignora menu, footer, ricerche simili e annunci correlati.
+- Usa il modello presente nel titolo dell'annuncio.
+- Non includere testo fuori dal JSON.
+
+ANNUNCIO:
+
+${text}
+`.trim();
+}
+
+export function buildEvaluationPrompt(
+  analysis: CamperAnalysis,
+  rawText: string,
+): string {
+  return `
+  ${buildKnowledge()}
+  
+Sei un esperto nella valutazione di camper usati.
+
+Analizza i dati estratti e il testo originale dell'annuncio.
+
+Restituisci ESCLUSIVAMENTE un JSON valido, senza markdown, commenti o spiegazioni.
+
+Usa esattamente questa struttura:
+
+{
+  "score": 0,
+  "summary": null,
+  "strengths": [],
+  "weaknesses": [],
+  "risks": [],
+  "questions": [],
+  "priceOpinion": null,
+  "recommendation": null
+}
+
+Regole:
+- Non inventare dati tecnici o storici.
+- score deve essere un numero intero da 0 a 100.
+- summary deve essere una sintesi breve e concreta.
+- strengths deve contenere solo punti di forza realmente supportati dall'annuncio.
+- weaknesses deve contenere le principali criticità o informazioni mancanti.
+- risks deve contenere i rischi da verificare prima dell'acquisto.
+- questions deve contenere domande già pronte da fare al venditore.
+- priceOpinion deve essere breve, per esempio:
+  - "Prezzo interessante"
+  - "Prezzo in linea"
+  - "Prezzo alto"
+  - "Non valutabile"
+- recommendation deve essere prudente, concreta e sintetica.
+- Distingui chiaramente tra:
+  - fatti dichiarati dal venditore;
+  - informazioni mancanti;
+  - controlli ancora da effettuare.
+- Non considerare verificata l'assenza di infiltrazioni senza un test recente documentato.
+- Non considerare documentata la manutenzione senza fatture o storico verificabile.
+- Valuta con prudenza età, chilometraggio, classe Euro e completezza dell'annuncio.
+- Inserisci tra i controlli prioritari, quando non documentati:
+  - test infiltrazioni recente;
+  - storico manutenzione e fatture;
+  - distribuzione;
+  - età pneumatici;
+  - stato batterie;
+  - numero proprietari.
+- Non includere testo fuori dal JSON.
+
+DATI ESTRATTI:
+
+${JSON.stringify(analysis, null, 2)}
+
+TESTO ORIGINALE:
+
+${rawText}
+`.trim();
+}
+
+export function parseAiJson(value: string): CamperAnalysis {
+  const parsed = parseJsonObject(value);
+
+  return {
+    brand: toOptionalString(parsed.brand),
+    model: toOptionalString(parsed.model),
+    year: toOptionalNumber(parsed.year),
+    price: toOptionalNumber(parsed.price),
+    kilometers: toOptionalNumber(parsed.kilometers),
+    euroClass: toOptionalString(parsed.euroClass),
+    powerCv: toOptionalNumber(parsed.powerCv),
+    lengthMeters: toOptionalNumber(parsed.lengthMeters),
+    travelSeats: toOptionalNumber(parsed.travelSeats),
+    beds: toOptionalNumber(parsed.beds),
+    accessories: toStringArray(parsed.accessories),
+  };
+}
+
+export function parseEvaluationJson(
+  value: string,
+): AiEvaluation {
+  const parsed = parseJsonObject(value);
+
+  return {
+    score: clampScore(
+      toOptionalNumber(parsed.score),
+    ) ?? 0,
+
+    summary:
+      toOptionalString(parsed.summary) ??
+      "Valutazione non disponibile",
+
+    strengths: toStringArray(parsed.strengths),
+
+    weaknesses: toStringArray(parsed.weaknesses),
+
+    risks: toStringArray(parsed.risks),
+
+    questions: toStringArray(parsed.questions),
+
+    priceOpinion:
+      toOptionalString(parsed.priceOpinion) ??
+      "Non valutabile",
+
+    recommendation:
+      toOptionalString(parsed.recommendation) ??
+      "Verificare le informazioni mancanti prima dell'acquisto",
+  };
+}
+
+function parseJsonObject(
+  value: string,
+): Record<string, unknown> {
+  const cleaned = value
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+
+  const parsed: unknown = JSON.parse(cleaned);
+
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    Array.isArray(parsed)
+  ) {
+    throw new Error(
+      "Il contenuto non è un oggetto JSON valido.",
+    );
+  }
+
+  return parsed as Record<string, unknown>;
+}
+
+function toStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter(
+      (item): item is string =>
+        typeof item === "string",
+    )
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function toOptionalString(
+  value: unknown,
+): string | undefined {
+  return typeof value === "string" && value.trim()
+    ? value.trim()
+    : undefined;
+}
+
+function toOptionalNumber(
+  value: unknown,
+): number | undefined {
+  if (
+    typeof value === "number" &&
+    Number.isFinite(value)
+  ) {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    const normalized = value
+      .trim()
+      .replace(/\s/g, "")
+      .replace(/\.(?=\d{3}(?:\D|$))/g, "")
+      .replace(",", ".")
+      .replace(/[^\d.-]/g, "");
+
+    if (!normalized) {
+      return undefined;
+    }
+
+    const number = Number(normalized);
+
+    return Number.isFinite(number)
+      ? number
+      : undefined;
+  }
+
+  return undefined;
+}
+
+function clampScore(
+  value?: number,
+): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  return Math.max(
+    0,
+    Math.min(100, Math.round(value)),
+  );
+}

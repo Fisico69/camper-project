@@ -1,5 +1,6 @@
 "use client";
 
+import { cleanListing } from "@/features/parser/cleanListing";
 import { FormEvent, useState } from "react";
 import type { CamperAnalysis } from "@/features/parser/parser";
 import {
@@ -13,10 +14,14 @@ import {
 } from "@/features/knowledge/quality";
 import { fetchListing } from "@/features/url/fetchListing";
 import { isUrl } from "@/features/url/isUrl";
+import EquipmentGrid from "@/components/equipment/EquipmentGrid";
+import CamperHeroCard from "@/components/analysis/CamperHeroCard";
 import {
   buildAiPrompt,
   parseAiJson,
 } from "@/features/ai/manualAi";
+import { createRecord } from "@/features/history/createRecord";
+import { addCamper } from "@/storage/localStorage";
 
 export default function Home() {
   const [listing, setListing] = useState("");
@@ -53,20 +58,22 @@ export default function Home() {
     setAiJson("");
 
     try {
-      const text = isUrl(listing)
-        ? await fetchListing(listing)
-        : listing;
+  const text = isUrl(listing)
+    ? await fetchListing(listing)
+    : listing;
 
-      setSourceText(text);
-      setAiPrompt(buildAiPrompt(text));
-    } catch (currentError) {
-      console.error(currentError);
-      setError(
-        "Non è stato possibile recuperare l’annuncio. Prova a incollare direttamente il testo.",
-      );
-    } finally {
-      setLoading(false);
-    }
+  const cleanedText = cleanListing(text);
+
+  setSourceText(cleanedText);
+  setAiPrompt(buildAiPrompt(cleanedText));
+} catch (currentError) {
+  console.error(currentError);
+  setError(
+    "Non è stato possibile recuperare l’annuncio. Prova a incollare direttamente il testo.",
+  );
+} finally {
+  setLoading(false);
+}
   }
 
   async function copyPrompt() {
@@ -98,6 +105,36 @@ export default function Home() {
       setAnalysis(parsed);
       setEvaluation(evaluated);
       setQuality(listingQuality);
+
+      const record = createRecord(
+        [parsed.brand, parsed.model]
+          .filter(Boolean)
+          .join(" ") || "Camper senza nome",
+        parsed,
+        {
+          score: evaluated.score,
+          summary: evaluated.rating,
+          strengths: evaluated.strengths,
+          weaknesses: evaluated.warnings,
+          risks: evaluated.checks,
+          questions: evaluated.checks.map(
+            (check) =>
+              `Può fornire informazioni o documentazione su: ${check}?`,
+          ),
+          priceOpinion: evaluated.marketPrice
+            ? `Valore medio stimato: ${evaluated.marketPrice.toLocaleString(
+                "it-IT",
+              )} €`
+            : "Prezzo non valutabile con i dati disponibili",
+          recommendation:
+            evaluated.score >= 80
+              ? "Annuncio interessante, da verificare con i controlli indicati."
+              : "Approfondire le informazioni mancanti prima dell'acquisto.",
+        },
+        isUrl(listing) ? listing : undefined,
+      );
+
+      addCamper(record);
       setError("");
     } catch (currentError) {
       console.error(currentError);
@@ -231,7 +268,12 @@ export default function Home() {
 
         {analysis && evaluation && quality && (
           <>
-            <section className="mt-10 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <CamperHeroCard
+              analysis={analysis}
+              score={evaluation.score}
+            />
+
+            <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <h2 className="text-2xl font-bold text-slate-900">
                   Dati rilevati
@@ -305,14 +347,12 @@ export default function Home() {
 
               <div className="mt-6">
                 <h3 className="font-semibold text-slate-900">
-                  Accessori rilevati
+                  Equipaggiamento
                 </h3>
 
-                <p className="mt-2 text-slate-600">
-                  {analysis.accessories.length
-                    ? analysis.accessories.join(", ")
-                    : "Nessun accessorio rilevato"}
-                </p>
+                <EquipmentGrid
+                  accessories={analysis.accessories}
+                />
               </div>
             </section>
 
@@ -330,7 +370,7 @@ export default function Home() {
 
                 <ScoreBox
                   label="Completezza"
-                  value={`${quality.completeness}%`}
+                  value={`${quality.completeness}/100`}
                   variant="indigo"
                 />
               </div>
