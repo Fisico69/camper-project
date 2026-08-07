@@ -8,21 +8,31 @@ export function createRecord(
   evaluation: AiEvaluation,
   sourceUrl?: string,
 ): CamperRecord {
+  const now = new Date().toISOString();
 
   return {
-
     id: crypto.randomUUID(),
-
-    createdAt: new Date().toISOString(),
-
-    title,
+    createdAt: now,
+    updatedAt: now,
 
     sourceUrl,
+    title,
 
     analysis,
-
     evaluation,
 
-  };
+    status: "da_valutare",
 
+    checks: {
+      maintenanceHistory: false,
+      maintenanceInvoices: false,
+      timingBelt: false,
+      infiltrationTest: false,
+      tiresDot: false,
+      batteries: false,
+      ownersNumber: false,
+    },
+
+    notes: "",
+  };
 }
