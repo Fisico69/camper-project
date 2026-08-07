@@ -1,0 +1,81 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import HistoryCard from "@/components/history/HistoryCard";
+import {
+  deleteCamper,
+  loadCampers,
+  updateCamper,
+} from "@/storage/localStorage";
+import type { CamperRecord } from "@/types/camperRecord";
+
+export default function ArchivePage() {
+  const [campers, setCampers] =
+    useState<CamperRecord[]>([]);
+
+  useEffect(() => {
+    setCampers(loadCampers());
+  }, []);
+
+  function handleChange(
+    id: string,
+    changes: Partial<CamperRecord>,
+  ) {
+    setCampers(
+      updateCamper(id, changes),
+    );
+  }
+
+  function handleDelete(id: string) {
+    setCampers(deleteCamper(id));
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-6 py-12">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-8 flex items-end justify-between">
+          <div>
+            <h1 className="text-4xl font-bold text-slate-950">
+              Storico camper
+            </h1>
+
+            <p className="mt-2 text-slate-600">
+              {campers.length} camper analizzati
+            </p>
+          </div>
+
+          <a
+            href="/"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold"
+          >
+            + Nuova analisi
+          </a>
+        </div>
+
+        {campers.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+            <div className="text-xl font-semibold">
+              Nessun camper nello storico
+            </div>
+
+            <p className="mt-2 text-slate-500">
+              Analizza un annuncio per iniziare.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {campers.map((camper) => (
+              <HistoryCard
+                key={camper.id}
+                camper={camper}
+                onChange={handleChange}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
